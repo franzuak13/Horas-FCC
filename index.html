@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0b6b5d">
+<title>Mis horas</title>
+<meta name="claude:search" content="Control de horas trabajadas y pago por horas. Se apuntan las jornadas y la app suma horas e importe de cada mes. Registro de turnos, calculadora de nómina.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* una columna: total del mes, alta de jornada, lista */
+:root{--bg:#eef1f4;--card:#fff;--fg:#17212b;--mut:#586674;--line:#d5dce3;--acc:#0b6b5d;--on:#fff;--bad:#a8322a;--fes:#f6c9c4;--con2:#f7dfa0;--ver:#cfe3f7}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161c;--card:#19222b;--fg:#e8eef3;--mut:#9aa9b7;--line:#2d3945;--acc:#5ccab5;--on:#08231e;--bad:#ff8d83;--fes:#6d2e2b;--con2:#604a10;--ver:#1e405f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10161c;--card:#19222b;--fg:#e8eef3;--mut:#9aa9b7;--line:#2d3945;--acc:#5ccab5;--on:#08231e;--bad:#ff8d83;--fes:#6d2e2b;--con2:#604a10;--ver:#1e405f;color-scheme:dark}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding-block:16px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+section,details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+h2{font-size:1rem;margin:0 0 10px}summary{font-weight:600;cursor:pointer}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0;width:100%}
+button{cursor:pointer;width:auto}.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600;width:100%;margin-top:12px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{font-size:.8rem;color:var(--mut);display:flex;flex-direction:column;gap:3px;min-width:0}.w{grid-column:1/-1}
+.mes{display:flex;gap:8px;align-items:center}.mes strong{flex:1;text-align:center;}.mes strong::first-letter{text-transform:uppercase}
+.total{font-size:2.6rem;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;margin:8px 0 0}
+.sub,.mut{color:var(--mut);font-size:.85rem}.sub{text-align:center}
+ul{list-style:none;margin:0;padding:0}li{display:flex;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+li>div{flex:1;min-width:0;overflow-wrap:anywhere}li b{font-variant-numeric:tabular-nums}li button{font-size:.8rem;padding:5px 8px}
+#cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:12px;font-variant-numeric:tabular-nums}
+#cal span{text-align:center;font-size:.75rem;color:var(--mut)}
+#cal button{width:100%;min-height:52px;padding:2px 0;display:flex;flex-direction:column;align-items:center;font-size:.8rem;line-height:1.25;border-radius:6px}
+#cal small{font-size:.65rem;white-space:nowrap;letter-spacing:-.02em}#cal .con{background:var(--acc);border-color:var(--acc);color:var(--on)}#cal .hoy{outline:2px solid var(--fg)}
+#cal .fes,.mini .fes,i.fes{background:var(--fes)}#cal .cnv,.mini .cnv,i.cnv{background:var(--con2)}#cal .ver,.mini .ver,i.ver{background:var(--ver)}#cal .fin,.mini .fin{color:var(--mut)}
+#cal .con{background:var(--acc);color:var(--on)}
+.vista{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}.vista button{width:100%}.vista [aria-pressed=true]{background:var(--acc);color:var(--on);border-color:var(--acc)}
+#anio:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+#anio>button{width:100%;padding:6px;display:flex;flex-direction:column;justify-content:flex-start;gap:4px}#anio b{text-transform:capitalize;font-size:.85rem}
+.mini{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;font-size:.62rem;font-variant-numeric:tabular-nums}.mini span{text-align:center;border-radius:2px}.mini .con{background:var(--acc);color:var(--on)}
+.ley{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.75rem;color:var(--mut);margin:10px 0 0}i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+.del{color:var(--bad)}#msg{color:var(--bad);margin:0}
+</style>
+<style>body{margin:0}[hidden]{display:none!important}</style></head><body>
+<main>
+<section>
+<div class="vista"><button id="vm" aria-pressed="true">Mes</button><button id="va" aria-pressed="false">Año</button></div>
+<div class="mes"><button id="prev" aria-label="Anterior">‹</button><strong id="mes"></strong><button id="next" aria-label="Siguiente">›</button></div>
+<p class="total" id="total">–</p><div class="sub" id="resumen">Cargando…</div>
+<div id="cal"></div><div id="anio" hidden></div>
+<p class="ley"><span><i class="fes"></i>Festivo</span><span><i class="cnv"></i>No laborable (convenio)</span><span><i class="ver"></i>Verano 7 h</span></p>
+<p class="mut" id="info" style="margin:6px 0 0"></p>
+</section>
+<p id="msg" role="alert"></p>
+<details id="aj"><summary>Mis tarifas</summary>
+<form id="fa" class="g" style="margin-top:10px">
+<label>Hora normal (€)<input id="t_normal" type="number" step="0.01" min="0" required></label>
+<label>Hora extra (€)<input id="t_extra" type="number" step="0.01" min="0"></label>
+<label>Hora nocturna (€)<input id="t_noche" type="number" step="0.01" min="0"></label>
+<label>Hora festivo (€)<input id="t_festivo" type="number" step="0.01" min="0"></label>
+<div class="mut w">Las que dejes vacías cobran como la hora normal. Los cambios valen para lo que apuntes a partir de ahora.</div>
+<button class="pri w">Guardar tarifas</button></form></details>
+<section><h2 id="ft">Apuntar jornada</h2>
+<form id="f" class="g">
+<label class="w">Fecha<input id="fecha" type="date" required></label>
+<label>Horas realizadas<input id="horas" type="number" step="0.25" min="0.25" max="24" inputmode="decimal" placeholder="8" required></label>
+<label>Tipo de hora<select id="tipo"><option value="normal">Normal</option><option value="extra">Extra</option><option value="noche">Nocturna</option><option value="festivo">Festivo</option></select></label>
+<label>Plus o dieta (€)<input id="plus" type="number" step="0.01" min="0"></label>
+<label>Nota<input id="nota" maxlength="120"></label>
+<button class="pri w" id="ok">Guardar jornada</button>
+<button type="button" class="w" id="cancel" hidden>Cancelar edición</button>
+</form></section>
+<section id="sl"><h2>Jornadas del mes</h2><ul id="lista"></ul><button id="csv" hidden style="margin-top:8px">Descargar mes (CSV)</button></section>
+<section><h2>Copia de seguridad</h2><p class="mut" style="margin:0 0 8px">Tus datos se guardan solo en este móvil. Haz una copia de vez en cuando.</p>
+<button id="exp">Guardar copia</button> <label style="margin-top:8px">Restaurar una copia<input id="imp" type="file" accept=".json,application/json"></label></section>
+</main>
+<script>
+const $=id=>document.getElementById(id), T=['normal','extra','noche','festivo'];
+const NOM={normal:'Normal',extra:'Extra',noche:'Nocturna',festivo:'Festivo'};
+const eur=n=>n.toLocaleString('es-ES',{style:'currency',currency:'EUR'});
+const hm=m=>Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':'');
+const hoy=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+let mes=hoy().slice(0,7), datos={}, aj={}, edit=null, col=null, listo=false, dl=null;
+const mins=e=>Math.round(e.horas*60);
+const pago=e=>Math.round(mins(e)*e.tarifa/60*100)/100+e.plus;
+/* Calendario de la construcción, Madrid capital. 2027: BOCM 5/12/2026 y festivos BOCM 1/10 y 14/12/2026 */
+const CAL={2026:{fes:'01-01 01-06 04-02 04-03 05-01 05-02 05-15 08-15 10-12 11-02 11-09 12-07 12-08 12-25',cnv:'01-02 01-05 04-06 05-14 08-14 12-24 12-31',ver:['07-13','08-14']},
+2027:{fes:'01-01 01-06 03-19 03-25 03-26 05-01 05-15 08-16 10-12 11-01 11-09 12-06 12-08 12-25',cnv:'03-29 05-14 10-11 11-08 12-07 12-24 12-30 12-31',ver:['07-12','08-13']}};
+let anual=false;
+function marca(f){const c=CAL[f.slice(0,4)],d=f.slice(5),w=new Date(f+'T12:00').getDay(),libre=w===0||w===6;
+ if(c?.fes.includes(d))return['fes','festivo'];if(c?.cnv.includes(d))return['cnv','no laborable por convenio'];
+ if(libre)return['fin','fin de semana'];if(c&&d>=c.ver[0]&&d<=c.ver[1])return['ver','jornada de verano de 7 horas'];
+ if(f==='2027-01-11')return['','jornada de 9 horas'];return['','']}
+const delMes=()=>Object.entries(datos).filter(([,e])=>e.fecha.startsWith(anual?mes.slice(0,4):mes)).sort((a,b)=>b[1].fecha.localeCompare(a[1].fecha));
+function pintar(){
+ const [y,m]=mes.split('-').map(Number), l=delMes();
+ $('mes').textContent=anual?'año '+y:new Date(y,m-1,1).toLocaleDateString('es-ES',{month:'long',year:'numeric'});
+ $('info').textContent=CAL[y]?'Calendario de la construcción, Madrid capital. Jornada anual: 1.736 h.':'No tengo cargado el calendario de '+y+'.';
+ if(anual)year(y);
+ if(!anual)calendario(y,m,l);
+ if(!listo)return;
+ $('total').textContent=eur(l.reduce((s,[,e])=>s+pago(e),0));
+ const min=l.reduce((s,[,e])=>s+mins(e),0), pl=l.reduce((s,[,e])=>s+e.plus,0);
+ $('resumen').textContent=hm(min)+' · '+l.length+(l.length===1?' jornada':' jornadas')+(pl?' · pluses '+eur(pl):'')+(anual&&CAL[y]?' · '+Math.round(min/1736/60*100)+' % de 1.736 h':'')+' · antes de impuestos';
+ $('lista').replaceChildren(...l.map(([id,e])=>{
+  const li=document.createElement('li'), d=document.createElement('div'), a=document.createElement('b'), s=document.createElement('div');
+  a.textContent=new Date(e.fecha+'T12:00').toLocaleDateString('es-ES',{weekday:'short',day:'numeric'})+' · '+eur(pago(e));
+  s.className='mut'; s.textContent=`${hm(mins(e))} · ${NOM[e.tipo]} a ${eur(e.tarifa)}/h`+(e.plus?' · plus '+eur(e.plus):'')+(e.nota?' · '+e.nota:'');
+  d.append(a,s);
+  const ed=document.createElement('button'); ed.textContent='Editar'; ed.onclick=()=>editar(id);
+  const x=document.createElement('button'); x.textContent='Borrar'; x.className='del';
+  x.onclick=async()=>{if(x.textContent==='Borrar'){x.textContent='¿Seguro?';return}
+   try{await col.doc(id).delete();delete datos[id];if(edit===id)limpiar();pintar()}catch{aviso('No se pudo borrar. Inténtalo otra vez.')}};
+  li.append(d,ed,x);return li}));
+ if(!l.length){const li=document.createElement('li');li.className='mut';li.textContent='Aún no hay jornadas este mes. Apunta la primera arriba.';$('lista').append(li)}
+ $('csv').hidden=!(dl&&l.length);
+}
+function calendario(y,m,l){
+ const c=$('cal');c.replaceChildren(...[...'LMXJVSD'].map(t=>Object.assign(document.createElement('span'),{textContent:t})));
+ for(let i=(new Date(y,m-1,1).getDay()+6)%7;i>0;i--)c.append(document.createElement('span'));
+ for(let d=1,n=new Date(y,m,0).getDate();d<=n;d++){
+  const f=mes+'-'+String(d).padStart(2,'0'), dia=l.filter(([,e])=>e.fecha===f), b=document.createElement('button');
+  b.type='button';const[cl,txt]=marca(f);b.append(Object.assign(document.createElement('b'),{textContent:d}));
+  if(cl)b.classList.add(cl);if(f===hoy())b.classList.add('hoy');
+  if(dia.length){b.classList.add('con');const min=dia.reduce((s,[,e])=>s+mins(e),0),tot=dia.reduce((s,[,e])=>s+pago(e),0);
+   for(const t of[(Math.round(min/6)/10).toLocaleString('es-ES')+' h',Math.round(tot)+' €'])b.append(Object.assign(document.createElement('small'),{textContent:t}))}
+  b.setAttribute('aria-label','Apuntar jornada el día '+d+(txt?', '+txt:'')+(dia.length?', ya tiene '+dia.length:''));
+  b.onclick=()=>{limpiar();$('fecha').value=f;$('ft').scrollIntoView({behavior:'smooth'})};
+  c.append(b)}
+}
+function year(y){
+ $('anio').replaceChildren(...Array.from({length:12},(_,i)=>{const b=document.createElement('button'),g=document.createElement('div'),pre=y+'-'+String(i+1).padStart(2,'0');
+  g.className='mini';for(let k=(new Date(y,i,1).getDay()+6)%7;k>0;k--)g.append(document.createElement('span'));
+  for(let d=1,n=new Date(y,i+1,0).getDate();d<=n;d++){const f=pre+'-'+String(d).padStart(2,'0'),c=document.createElement('span');c.textContent=d;
+   c.className=Object.values(datos).some(e=>e.fecha===f)?'con':marca(f)[0];g.append(c)}
+  b.append(Object.assign(document.createElement('b'),{textContent:new Date(y,i,1).toLocaleDateString('es-ES',{month:'long'})}),g);
+  b.onclick=()=>{mes=pre;vista(false)};return b}));
+}
+function vista(a){anual=a;$('vm').setAttribute('aria-pressed',!a);$('va').setAttribute('aria-pressed',a);$('cal').hidden=a;$('anio').hidden=!a;$('sl').hidden=a;pintar()}
+$('vm').onclick=()=>vista(false);$('va').onclick=()=>vista(true);
+const aviso=t=>$('msg').textContent=t;
+function editar(id){const e=datos[id];edit=id;for(const k of['fecha','horas','tipo','nota'])$(k).value=e[k];$('plus').value=e.plus||'';
+ $('ft').textContent='Editar jornada';$('cancel').hidden=false;$('ft').scrollIntoView({behavior:'smooth'})}
+function limpiar(){edit=null;$('f').reset();$('fecha').value=hoy();$('ft').textContent='Apuntar jornada';$('cancel').hidden=true}
+$('cancel').onclick=limpiar;
+const mover=n=>{const [y,m]=mes.split('-').map(Number),d=new Date(y,m-1+(anual?12*n:n),1);mes=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');pintar()};
+$('prev').onclick=()=>mover(-1);$('next').onclick=()=>mover(1);
+$('fa').onsubmit=async ev=>{ev.preventDefault();if(!listo)return;const n={};T.forEach(t=>{const v=$('t_'+t).value;if(v!=='')n[t]=+v});
+ try{await col.doc('ajustes').set(n);aj=n;aviso('');$('aj').open=false}catch{aviso('No se pudieron guardar las tarifas.')}};
+$('f').onsubmit=async ev=>{ev.preventDefault();if(!listo)return aviso('Todavía no se puede guardar.');
+ const tipo=$('tipo').value, prev=edit&&datos[edit];
+ const tarifa=prev&&prev.tipo===tipo?prev.tarifa:aj[tipo]??aj.normal;
+ if(tarifa===undefined){$('aj').open=true;$('t_normal').focus();return aviso('Primero guarda tu precio por hora en "Mis tarifas".')}
+ const e={fecha:$('fecha').value,horas:+$('horas').value,tipo,tarifa,plus:+$('plus').value,nota:$('nota').value.trim()};
+ if(mins(e)<=0)return aviso('Revisa las horas: pon cuántas horas has hecho.');
+ const id=edit||'j'+Date.now().toString(36);$('ok').disabled=true;
+ try{await col.doc(id).set(e);datos[id]=e;mes=e.fecha.slice(0,7);limpiar();aviso('');pintar()}catch{aviso('No se pudo guardar. Inténtalo otra vez.')}
+ $('ok').disabled=false};
+$('csv').onclick=async()=>{const q=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"', n=v=>v.toFixed(2).replace('.',',');
+ const f=[['Fecha','Horas','Tipo','Tarifa','Plus','Total','Nota'],...delMes().reverse().map(([,e])=>[e.fecha,n(e.horas),NOM[e.tipo],n(e.tarifa),n(e.plus),n(pago(e)),e.nota])];
+ try{await dl.save({filename:'horas '+mes+'.csv',data:'\ufeff'+f.map(r=>r.map(q).join(';')).join('\n')})}catch{}};
+limpiar();pintar();
+const CLAVE='mis-horas';
+let guardado={};
+const escribir=n=>{localStorage.setItem(CLAVE,JSON.stringify(n));guardado=n};
+col={doc:id=>({set:async v=>escribir({...guardado,[id]:v}),delete:async()=>{const n={...guardado};delete n[id];escribir(n)}})};
+function cargar(){const {ajustes={},...j}=guardado;aj=ajustes;datos=j;T.forEach(k=>$('t_'+k).value=aj[k]??'');if(aj.normal===undefined)$('aj').open=true;pintar()}
+function bajar(nombre,texto,tipo){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([texto],{type:tipo}));a.download=nombre;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+dl={save:async({filename,data})=>bajar(filename,data,'text/csv')};
+$('exp').onclick=()=>bajar('mis-horas-copia-'+hoy()+'.json',JSON.stringify(guardado),'application/json');
+$('imp').onchange=async()=>{const f=$('imp').files[0];if(!f)return;
+ try{const n=JSON.parse(await f.text());
+  const ok=n&&typeof n==='object'&&Object.entries(n).every(([k,e])=>k==='ajustes'||(typeof e.fecha==='string'&&[e.horas,e.tarifa,e.plus].every(Number.isFinite)&&T.includes(e.tipo)));
+  if(!ok)throw 0;escribir({...guardado,...n});limpiar();cargar();aviso('Copia restaurada.')}
+ catch{aviso('Ese archivo no es una copia válida de Mis horas.')}$('imp').value=''};
+try{guardado=JSON.parse(localStorage.getItem(CLAVE))||{};listo=true;cargar()}catch{$('resumen').textContent='No se pueden leer los datos guardados en este móvil.'}
+navigator.storage?.persist?.();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body></html>
