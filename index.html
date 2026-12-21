@@ -64,6 +64,17 @@ li>div{flex:1;min-width:0;overflow-wrap:anywhere}li b{font-variant-numeric:tabul
 <button class="pri w" id="ok">Guardar jornada</button>
 <button type="button" class="w" id="cancel" hidden>Cancelar edición</button>
 </form></section>
+<details><summary>Editar calendario laboral</summary>
+<form id="fc" class="g" style="margin-top:10px">
+<label>Desde<input id="c_de" type="date" required></label>
+<label>Hasta (opcional)<input id="c_a" type="date"></label>
+<label class="w">Marcar como<select id="c_tipo"><option value="fes">Festivo</option><option value="cnv">No laborable (convenio)</option><option value="ver">Verano 7 h</option><option value="">Día normal (quitar marca)</option></select></label>
+<button class="pri w">Guardar en el calendario</button></form>
+<form id="fh" class="g" style="margin-top:14px">
+<label>Año<input id="h_anio" type="number" min="2026" max="2100" required></label>
+<label>Jornada anual (horas)<input id="h_horas" type="number" min="1" max="3000" required></label>
+<button class="w">Guardar jornada anual</button></form>
+<p class="mut" id="c_ok" role="status" style="margin:8px 0 0"></p></details>
 <section id="sl"><h2>Jornadas del mes</h2><ul id="lista"></ul><button id="csv" hidden style="margin-top:8px">Descargar mes (CSV)</button></section>
 <section><h2>Copia de seguridad</h2><p class="mut" style="margin:0 0 8px">Tus datos se guardan solo en este móvil. Haz una copia de vez en cuando.</p>
 <button id="exp">Guardar copia</button> <label style="margin-top:8px">Restaurar una copia<input id="imp" type="file" accept=".json,application/json"></label></section>
@@ -81,7 +92,11 @@ const pago=e=>Math.round(mins(e)*e.tarifa/60*100)/100+e.plus;
 const CAL={2026:{fes:'01-01 01-06 04-02 04-03 05-01 05-02 05-15 08-15 10-12 11-02 11-09 12-07 12-08 12-25',cnv:'01-02 01-05 04-06 05-14 08-14 12-24 12-31',ver:['07-13','08-14']},
 2027:{fes:'01-01 01-06 03-19 03-25 03-26 05-01 05-15 08-16 10-12 11-01 11-09 12-06 12-08 12-25',cnv:'03-29 05-14 10-11 11-08 12-07 12-24 12-30 12-31',ver:['07-12','08-13']}};
 let anual=false;
-function marca(f){const c=CAL[f.slice(0,4)],d=f.slice(5),w=new Date(f+'T12:00').getDay(),libre=w===0||w===6;
+let mio={dias:{},horas:{}};
+const NC={fes:'festivo',cnv:'no laborable por convenio',ver:'jornada de verano de 7 horas'};
+const anual_h=y=>mio.horas[y]??(CAL[y]?1736:0);
+function marca(f){const p=mio.dias[f],c=CAL[f.slice(0,4)],d=f.slice(5),w=new Date(f+'T12:00').getDay(),libre=w===0||w===6;
+ if(p!==undefined){if(p&&!(p==='ver'&&libre))return[p,NC[p]];return libre?['fin','fin de semana']:['','']}
  if(c?.fes.includes(d))return['fes','festivo'];if(c?.cnv.includes(d))return['cnv','no laborable por convenio'];
  if(libre)return['fin','fin de semana'];if(c&&d>=c.ver[0]&&d<=c.ver[1])return['ver','jornada de verano de 7 horas'];
  if(f==='2027-01-11')return['','jornada de 9 horas'];return['','']}
@@ -89,13 +104,14 @@ const delMes=()=>Object.entries(datos).filter(([,e])=>e.fecha.startsWith(anual?m
 function pintar(){
  const [y,m]=mes.split('-').map(Number), l=delMes();
  $('mes').textContent=anual?'año '+y:new Date(y,m-1,1).toLocaleDateString('es-ES',{month:'long',year:'numeric'});
- $('info').textContent=CAL[y]?'Calendario de la construcción, Madrid capital. Jornada anual: 1.736 h.':'No tengo cargado el calendario de '+y+'.';
+ const propios=Object.keys(mio.dias).some(f=>f.startsWith(y+'-')), h=anual_h(y);
+ $('info').textContent=(CAL[y]?'Calendario de la construcción, Madrid capital'+(propios?', con tus cambios':'')+'.':propios?'Calendario de '+y+' añadido por ti.':'El calendario de '+y+' está vacío. Añádelo en "Editar calendario laboral".')+(h?' Jornada anual: '+h.toLocaleString('es-ES')+' h.':'');
  if(anual)year(y);
  if(!anual)calendario(y,m,l);
  if(!listo)return;
  $('total').textContent=eur(l.reduce((s,[,e])=>s+pago(e),0));
  const min=l.reduce((s,[,e])=>s+mins(e),0), pl=l.reduce((s,[,e])=>s+e.plus,0);
- $('resumen').textContent=hm(min)+' · '+l.length+(l.length===1?' jornada':' jornadas')+(pl?' · pluses '+eur(pl):'')+(anual&&CAL[y]?' · '+Math.round(min/1736/60*100)+' % de 1.736 h':'')+' · antes de impuestos';
+ $('resumen').textContent=hm(min)+' · '+l.length+(l.length===1?' jornada':' jornadas')+(pl?' · pluses '+eur(pl):'')+(anual&&anual_h(y)?' · '+Math.round(min/anual_h(y)/60*100)+' % de '+anual_h(y).toLocaleString('es-ES')+' h':'')+' · antes de impuestos';
  $('lista').replaceChildren(...l.map(([id,e])=>{
   const li=document.createElement('li'), d=document.createElement('div'), a=document.createElement('b'), s=document.createElement('div');
   a.textContent=new Date(e.fecha+'T12:00').toLocaleDateString('es-ES',{weekday:'short',day:'numeric'})+' · '+eur(pago(e));
@@ -158,15 +174,22 @@ const CLAVE='mis-horas';
 let guardado={};
 const escribir=n=>{localStorage.setItem(CLAVE,JSON.stringify(n));guardado=n};
 col={doc:id=>({set:async v=>escribir({...guardado,[id]:v}),delete:async()=>{const n={...guardado};delete n[id];escribir(n)}})};
-function cargar(){const {ajustes={},...j}=guardado;aj=ajustes;datos=j;T.forEach(k=>$('t_'+k).value=aj[k]??'');if(aj.normal===undefined)$('aj').open=true;pintar()}
+function cargar(){const {ajustes={},calendario:cl={},...j}=guardado;mio={dias:{},horas:{},...cl};aj=ajustes;datos=j;T.forEach(k=>$('t_'+k).value=aj[k]??'');if(aj.normal===undefined)$('aj').open=true;pintar()}
 function bajar(nombre,texto,tipo){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([texto],{type:tipo}));a.download=nombre;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 dl={save:async({filename,data})=>bajar(filename,data,'text/csv')};
 $('exp').onclick=()=>bajar('mis-horas-copia-'+hoy()+'.json',JSON.stringify(guardado),'application/json');
 $('imp').onchange=async()=>{const f=$('imp').files[0];if(!f)return;
  try{const n=JSON.parse(await f.text());
-  const ok=n&&typeof n==='object'&&Object.entries(n).every(([k,e])=>k==='ajustes'||(typeof e.fecha==='string'&&[e.horas,e.tarifa,e.plus].every(Number.isFinite)&&T.includes(e.tipo)));
-  if(!ok)throw 0;escribir({...guardado,...n});limpiar();cargar();aviso('Copia restaurada.')}
+  const ok=n&&typeof n==='object'&&Object.entries(n).every(([k,e])=>k==='ajustes'||k==='calendario'||(typeof e.fecha==='string'&&[e.horas,e.tarifa,e.plus].every(Number.isFinite)&&T.includes(e.tipo)));
+  if(!ok)throw 0;const v=guardado.calendario||{},w=n.calendario||{};escribir({...guardado,...n,calendario:{dias:{...v.dias,...w.dias},horas:{...v.horas,...w.horas}}});limpiar();cargar();aviso('Copia restaurada.')}
  catch{aviso('Ese archivo no es una copia válida de Mis horas.')}$('imp').value=''};
+function guardarCal(c,txt){try{escribir({...guardado,calendario:c});mio=c;pintar();$('c_ok').textContent=txt}catch{$('c_ok').textContent='No se pudo guardar.'}}
+$('fc').onsubmit=ev=>{ev.preventDefault();const de=$('c_de').value,a=$('c_a').value||de;
+ const d=new Date(de+'T12:00'),fin=new Date(a+'T12:00');
+ if(fin<d||(fin-d)/864e5>120){$('c_ok').textContent='Revisa las fechas: "Hasta" debe ser posterior y abarcar como máximo 120 días.';return}
+ const dias={...mio.dias};let n=0;for(;d<=fin;d.setDate(d.getDate()+1),n++)dias[d.toISOString().slice(0,10)]=$('c_tipo').value;
+ mes=de.slice(0,7);guardarCal({...mio,dias},n===1?'Guardado 1 día.':'Guardados '+n+' días.');$('c_de').value=$('c_a').value=''};
+$('fh').onsubmit=ev=>{ev.preventDefault();guardarCal({...mio,horas:{...mio.horas,[$('h_anio').value]:+$('h_horas').value}},'Jornada anual guardada.')};
 try{guardado=JSON.parse(localStorage.getItem(CLAVE))||{};listo=true;cargar()}catch{$('resumen').textContent='No se pueden leer los datos guardados en este móvil.'}
 navigator.storage?.persist?.();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
